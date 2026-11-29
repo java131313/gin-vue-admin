@@ -24,8 +24,10 @@ const dialogVisible = ref(false)
 const allNodes = ref([]) // 全量节点
 const allLinks = ref([]) // 全量边
 const activeTheme = ref('') // '' = 全部；否则为主题节点 id
+const isMobile = ref(window.innerWidth <= 768) // 手机端：风格按小屏适配
 
 let chart = null
+let resizeHandler = null
 
 // 节点分类（与后端 category 编号对应）
 const CATEGORIES = [
@@ -46,10 +48,10 @@ const themes = computed(() =>
 )
 
 // 过滤出某主题的子图：center + 主题 + 其分类 + 分类下的知识点/文章
-// 叶子太多的分类只显示前 20 个，其余聚合为「…还有 N 个」节点（保持图清爽好看）
+// 叶子太多的分类只显示前 N 个（手机 10 / 桌面 20），其余聚合为「…还有 N 个」节点
 function subGraph(themeId) {
   if (!themeId) return { nodes: allNodes.value, links: allLinks.value }
-  const LEAF_LIMIT = 20
+  const LEAF_LIMIT = isMobile.value ? 10 : 20
   const keep = new Set(['center', themeId])
   const extraNodes = []
   const extraLinks = []
@@ -61,7 +63,7 @@ function subGraph(themeId) {
       catIds.push(l.target)
     }
   })
-  // 每个分类下的叶子：前 20 个正常显示，超出聚合
+  // 每个分类下的叶子：前 N 个正常显示，超出聚合
   catIds.forEach((catId) => {
     const children = allLinks.value.filter((l) => l.source === catId).map((l) => l.target)
     children.slice(0, LEAF_LIMIT).forEach((c) => keep.add(c))
@@ -91,23 +93,25 @@ const themeCount = computed(() => {
 
 function chartOption(nodes, links) {
   const isAll = !activeTheme.value
-  // 按节点数分档：大主题缩小 zoom + 短边长（主题与分类贴近不疏远），小主题宽松
+  const mobile = isMobile.value
+  // 按节点数 + 端（手机/桌面）选风格：节点越多 zoom 越小；
+  // 手机端 zoom 再降一档、字号更小、叶子标签隐藏（只留主题/分类文字，小屏才清爽）
   const n = nodes.length
   let zoom, repulsion, edge
   if (isAll) {
-    zoom = 0.85
+    zoom = mobile ? 0.55 : 0.85
     repulsion = 450
     edge = [70, 170]
   } else if (n <= 100) {
-    zoom = 1
+    zoom = mobile ? 0.8 : 1.15
     repulsion = 600
     edge = [80, 180]
   } else if (n <= 300) {
-    zoom = 0.75
+    zoom = mobile ? 0.5 : 0.75
     repulsion = 650
     edge = [70, 160]
   } else {
-    zoom = 0.5
+    zoom = mobile ? 0.35 : 0.5
     repulsion = 1500
     edge = [40, 90]
   }
@@ -144,9 +148,11 @@ function chartOption(nodes, links) {
         labelLayout: { hideOverlap: true },
         label: {
           show: true,
-          fontSize: 11,
+          fontSize: mobile ? 9 : 11,
           overflow: 'truncate',
-          width: 110
+          width: mobile ? 70 : 110,
+          // 手机端只显示主题/分类文字（叶子只显示点，点击看详情）——小屏标签少才清爽
+          formatter: (p) => (mobile && p.data.category > 2 ? '' : p.name)
         },
         scaleLimit: { min: 0.3, max: 5 },
         zoom: zoom,
@@ -192,7 +198,14 @@ function switchTheme(themeId) {
 }
 
 function onResize() {
+  const wasMobile = isMobile.value
+  isMobile.value = window.innerWidth <= 768
   chart?.resize()
+  // 端切换（桌面↔手机）：按新端风格重渲染（聚合度/字号/zoom 不同）
+  if (wasMobile !== isMobile.value && chart) {
+    const { nodes, links } = subGraph(activeTheme.value)
+    chart.setOption(chartOption(nodes, links), { replaceMerge: ['series'] })
+  }
 }
 
 onMounted(init)
