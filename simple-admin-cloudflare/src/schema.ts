@@ -165,6 +165,21 @@ export const SCHEMA_SQL: string[] = [
     updated_at TEXT DEFAULT CURRENT_TIMESTAMP
   )`,
 
+  // ---------- 学Rust ----------
+  `CREATE TABLE IF NOT EXISTS rust_contents (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    category TEXT NOT NULL,
+    title TEXT NOT NULL,
+    summary TEXT DEFAULT '',
+    content TEXT DEFAULT '',
+    code TEXT DEFAULT '',
+    tag TEXT DEFAULT '',
+    difficulty TEXT DEFAULT '',
+    sort INTEGER DEFAULT 0,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+  )`,
+
   // ---------- 学NodeJS/Vue/React/Java/Python（五模块共用）----------
   `CREATE TABLE IF NOT EXISTS course_contents (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

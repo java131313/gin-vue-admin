@@ -92,6 +92,8 @@ authed.use('/ai/contents-admin/*', managePerm('ai:list', 'ai:create', 'ai:update
 authed.use('/ai/contents-admin', managePerm('ai:list', 'ai:create', 'ai:update', 'ai:delete'))
 authed.use('/go/contents-admin/*', managePerm('go:list', 'go:create', 'go:update', 'go:delete'))
 authed.use('/go/contents-admin', managePerm('go:list', 'go:create', 'go:update', 'go:delete'))
+authed.use('/rust/contents-admin/*', managePerm('rust:list', 'rust:create', 'rust:update', 'rust:delete'))
+authed.use('/rust/contents-admin', managePerm('rust:list', 'rust:create', 'rust:update', 'rust:delete'))
 authed.use('/course/contents-admin/*', managePerm('course:list', 'course:create', 'course:update', 'course:delete'))
 authed.use('/course/contents-admin', managePerm('course:list', 'course:create', 'course:update', 'course:delete'))
 authed.use('/custom/modules-admin/*', managePerm('template:list', 'template:create', 'template:update', 'template:delete'))

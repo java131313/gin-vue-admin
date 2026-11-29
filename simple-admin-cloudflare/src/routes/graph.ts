@@ -70,6 +70,29 @@ graphRoutes.get('/graph/knowledge', async (c: AppCtx) => {
     links.push({ source: goCatNode[gc.category], target: `gc${gc.id}` })
   }
 
+  // 学Rust：Rust 学习资料（按分类分组）
+  nodes.push({ id: 'rust', name: '🦀 学Rust', category: 1, symbolSize: 42, value: 'Rust 语言学习资料：基础/框架/代码题' })
+  links.push({ source: 'center', target: 'rust' })
+
+  const rustCatNode: Record<string, string> = {}
+  const rustContents = (await c.env.DB.prepare('SELECT id, category, title, summary FROM rust_contents ORDER BY category, sort, id').all<any>()).results || []
+  for (const rc of rustContents) {
+    if (!rustCatNode[rc.category]) {
+      const nid = `rustcat-${rc.category}`
+      rustCatNode[rc.category] = nid
+      nodes.push({ id: nid, name: goCatNames[rc.category] || rc.category, category: 2, symbolSize: 26 })
+      links.push({ source: 'rust', target: nid })
+    }
+    nodes.push({
+      id: `rc${rc.id}`,
+      name: rc.title,
+      category: 4,
+      symbolSize: 12,
+      value: rc.summary,
+    })
+    links.push({ source: rustCatNode[rc.category], target: `rc${rc.id}` })
+  }
+
   // 阅读文章：阅读 → 语言 → 文章
   nodes.push({ id: 'read', name: '📖 阅读文章', category: 1, symbolSize: 42, value: '经典美语与日语阅读，阅读中选词可收藏进词库' })
   links.push({ source: 'center', target: 'read' })

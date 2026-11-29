@@ -129,6 +129,28 @@ contentRoutes.post('/go/run', async (c: AppCtx) => {
   }
 })
 
+// ---------- Rust 在线运行（代理 play.rust-lang.org，登录即可） ----------
+
+contentRoutes.post('/rust/run', async (c: AppCtx) => {
+  const { code } = await c.req.json().catch(() => ({ code: '' }))
+  if (!code || !code.trim()) return fail(c, 1, '代码不能为空')
+  if (code.length > 10000) return fail(c, 1, '代码太长了（超过 10000 字符），请精简后再运行')
+  try {
+    const resp = await fetch('https://play.rust-lang.org/evaluate.json', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'User-Agent': 'simple-admin-rust-learn/1.0' },
+      body: JSON.stringify({ code, edition: '2021', version: 'stable', optimize: '0', channel: 'stable' }),
+    })
+    const data: any = await resp.json()
+    let out = ''
+    if (data.error) out += '【编译/运行错误】\n' + (data.error.stack || data.error.message || String(data.error)) + '\n'
+    if (typeof data.result === 'string') out += data.result
+    return ok(c, { output: out || '（程序运行成功，但没有输出）' })
+  } catch (e: any) {
+    return fail(c, 1, `连接 Rust 在线运行服务失败：${e.message}`)
+  }
+})
+
 // ---------- 各类内容：学习端（登录即可） ----------
 
 contentRoutes.get('/ai/contents', async (c: AppCtx) => {
@@ -148,6 +170,12 @@ contentRoutes.get('/math/formulas', async (c: AppCtx) => {
 contentRoutes.get('/go/contents', async (c: AppCtx) => {
   const cat = c.req.query('category') || 'basics'
   const list = (await c.env.DB.prepare('SELECT * FROM go_contents WHERE category = ? ORDER BY sort, id').bind(cat).all<any>()).results || []
+  return ok(c, list)
+})
+
+contentRoutes.get('/rust/contents', async (c: AppCtx) => {
+  const cat = c.req.query('category') || 'basics'
+  const list = (await c.env.DB.prepare('SELECT * FROM rust_contents WHERE category = ? ORDER BY sort, id').bind(cat).all<any>()).results || []
   return ok(c, list)
 })
 
@@ -183,6 +211,12 @@ contentRoutes.get('/go/contents-admin', (c) => adminList(c, 'go_contents'))
 contentRoutes.post('/go/contents-admin', (c) => createRow(c, 'go_contents', ['category', 'title', 'summary', 'content', 'code', 'tag', 'difficulty', 'sort']))
 contentRoutes.put('/go/contents-admin/:id', (c) => updateRow(c, 'go_contents', ['category', 'title', 'summary', 'content', 'code', 'tag', 'difficulty', 'sort']))
 contentRoutes.delete('/go/contents-admin/:id', (c) => deleteRow(c, 'go_contents'))
+
+// Rust 内容管理
+contentRoutes.get('/rust/contents-admin', (c) => adminList(c, 'rust_contents'))
+contentRoutes.post('/rust/contents-admin', (c) => createRow(c, 'rust_contents', ['category', 'title', 'summary', 'content', 'code', 'tag', 'difficulty', 'sort']))
+contentRoutes.put('/rust/contents-admin/:id', (c) => updateRow(c, 'rust_contents', ['category', 'title', 'summary', 'content', 'code', 'tag', 'difficulty', 'sort']))
+contentRoutes.delete('/rust/contents-admin/:id', (c) => deleteRow(c, 'rust_contents'))
 
 // 课程内容管理
 contentRoutes.get('/course/contents-admin', (c) => adminList(c, 'course_contents'))
