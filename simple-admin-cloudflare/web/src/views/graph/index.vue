@@ -71,6 +71,26 @@ const themeCount = computed(() => {
 
 function chartOption(nodes, links) {
   const isAll = !activeTheme.value
+  // 按节点数分档：大主题缩小 zoom + 短边长（主题与分类贴近不疏远），小主题宽松
+  const n = nodes.length
+  let zoom, repulsion, edge
+  if (isAll) {
+    zoom = 0.85
+    repulsion = 450
+    edge = [70, 170]
+  } else if (n <= 100) {
+    zoom = 1
+    repulsion = 600
+    edge = [80, 180]
+  } else if (n <= 300) {
+    zoom = 0.75
+    repulsion = 650
+    edge = [70, 160]
+  } else {
+    zoom = 0.55
+    repulsion = 500
+    edge = [50, 120]
+  }
   return {
     tooltip: {
       formatter: (p) => {
@@ -94,9 +114,8 @@ function chartOption(nodes, links) {
         draggable: true,
         focusNodeAdjacency: true,
         force: {
-          // 斥力按节点数缩放：节点越多越稀疏（大主题也不挤）
-          repulsion: isAll ? 450 : Math.min(2200, Math.max(600, nodes.length * 5)),
-          edgeLength: isAll ? [70, 170] : [90, 200],
+          repulsion: repulsion,
+          edgeLength: edge,
           gravity: isAll ? 0.06 : 0.04,
           friction: 0.3,
           layoutAnimation: true
@@ -110,7 +129,7 @@ function chartOption(nodes, links) {
           width: 110
         },
         scaleLimit: { min: 0.3, max: 5 },
-        zoom: isAll ? 0.85 : 1,
+        zoom: zoom,
         emphasis: {
           focus: 'adjacency',
           lineStyle: { width: 3 }
