@@ -1,32 +1,33 @@
 <script setup>
-// 知识图谱页面 —— 把「学习的主题与文章」生成一张总结图谱
+// 知识图谱页面 —— 把「学习的主题与文章」生成总结图谱
 //
-// 图谱结构（由内到外）：
-//   中心「学习地图」
-//     ├─ 学习主题（9 个自定义科目 + 阅读文章）
-//     │   ├─ 知识分类标签 → 知识点（绿=已掌握 橙=学习中）
-//     │   └─ 语言分类 → 阅读文章
+// 为了好看与好切换：每个主题设计为一个 tab——
+//   「全部」显示完整大图；点某个主题 tab 只渲染该主题的子图
+//   （主题 → 分类 → 知识点/文章），节点少了图就清爽了。
+// 数据一次加载（后端不动），tab 切换纯前端过滤，秒切无请求。
 //
-// 交互：滚轮缩放、拖拽节点、悬停看讲解摘要、点击节点看全文。
-// 图例可点击过滤某一类节点（如只看「已掌握」）。
-import { ref, onMounted, onBeforeUnmount } from 'vue'
+// 交互：滚轮缩放、拖拽节点、悬停看摘要、点击查看全文、图例过滤。
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import * as echarts from 'echarts/core'
 import { GraphChart } from 'echarts/charts'
 import { TooltipComponent, LegendComponent } from 'echarts/components'
 import { CanvasRenderer } from 'echarts/renderers'
 import { getKnowledgeGraph } from '@/api/graph'
 
-// 按需注册 ECharts 组件（只打包用到的，产物更小）
 echarts.use([GraphChart, TooltipComponent, LegendComponent, CanvasRenderer])
 
-const chartRef = ref(null) // 图表容器
+const chartRef = ref(null)
 const loading = ref(true)
-const detail = ref(null) // 点击节点后的详情
+const detail = ref(null)
 const dialogVisible = ref(false)
+
+const allNodes = ref([]) // 全量节点
+const allLinks = ref([]) // 全量边
+const activeTheme = ref('') // '' = 全部；否则为主题节点 id
 
 let chart = null
 
-// 节点分类（与后端 category 编号对应）：图例颜色也按这个分配
+// 节点分类（与后端 category 编号对应）
 const CATEGORIES = [
   '🗺️ 学习地图',
   '📚 学习主题',
@@ -37,14 +38,41 @@ const CATEGORIES = [
   '🇯🇵 日语文章'
 ]
 
-async function init() {
-  const res = await getKnowledgeGraph()
-  loading.value = false
+// 主题列表：category=1 的节点（自定义科目 + 学Golang + 阅读文章）
+const themes = computed(() =>
+  allNodes.value
+    .filter((n) => n.category === 1)
+    .map((n) => ({ id: n.id, name: n.name }))
+)
 
-  chart = echarts.init(chartRef.value)
-  chart.setOption({
+// 过滤出某主题的子图：center + 主题 + 其分类 + 分类下的知识点/文章
+function subGraph(themeId) {
+  if (!themeId) return { nodes: allNodes.value, links: allLinks.value }
+  const keep = new Set(['center', themeId])
+  // 第一遍：主题的直接子节点（知识分类/语言分类）
+  allLinks.value.forEach((l) => {
+    if (l.source === themeId) keep.add(l.target)
+  })
+  // 第二遍：分类的子节点（知识点/文章）
+  allLinks.value.forEach((l) => {
+    if (keep.has(l.source) && l.source !== 'center') keep.add(l.target)
+  })
+  return {
+    nodes: allNodes.value.filter((n) => keep.has(n.id)),
+    links: allLinks.value.filter((l) => keep.has(l.source) && keep.has(l.target))
+  }
+}
+
+// 当前主题下的节点数（tab 上显示）
+const themeCount = computed(() => {
+  if (!activeTheme.value) return allNodes.value.length
+  return subGraph(activeTheme.value).nodes.length
+})
+
+function chartOption(nodes, links) {
+  const isAll = !activeTheme.value
+  return {
     tooltip: {
-      // 悬停显示讲解摘要（最多 150 字）
       formatter: (p) => {
         if (p.data?.value) {
           const text = p.data.value.length > 150 ? p.data.value.slice(0, 150) + '…' : p.data.value
@@ -61,19 +89,19 @@ async function init() {
     series: [
       {
         type: 'graph',
-        layout: 'force', // 力导向布局：节点自动铺开
-        roam: true, // 滚轮缩放 + 平移
-        draggable: true, // 节点可拖拽
+        layout: 'force',
+        roam: true,
+        draggable: true,
         focusNodeAdjacency: true,
         force: {
-          repulsion: 450, // 节点间斥力（越大越稀疏）
-          edgeLength: [70, 170], // 边的长度范围
-          gravity: 0.06, // 向中心的引力
+          // 单主题节点少：斥力调大更稀疏好看；全图节点多：斥力小防拥挤
+          repulsion: isAll ? 450 : 900,
+          edgeLength: isAll ? [70, 170] : [90, 200],
+          gravity: isAll ? 0.06 : 0.04,
           friction: 0.3,
           layoutAnimation: true
         },
         categories: CATEGORIES.map((name) => ({ name })),
-        // 标签自动避让：重叠的标签自动隐藏，放大或拖拽后逐渐显示
         labelLayout: { hideOverlap: true },
         label: {
           show: true,
@@ -82,9 +110,9 @@ async function init() {
           width: 110
         },
         scaleLimit: { min: 0.3, max: 5 },
-        zoom: 0.85,
+        zoom: isAll ? 0.85 : 1,
         emphasis: {
-          focus: 'adjacency', // 悬停高亮相邻节点和边
+          focus: 'adjacency',
           lineStyle: { width: 3 }
         },
         lineStyle: {
@@ -93,19 +121,35 @@ async function init() {
           curveness: 0.05,
           width: 1.5
         },
-        data: res.data.nodes,
-        links: res.data.links
+        data: nodes,
+        links: links
       }
     ]
-  })
+  }
+}
 
-  // 点击节点：有内容的知识点/文章弹出全文
+async function init() {
+  const res = await getKnowledgeGraph()
+  allNodes.value = res.data.nodes
+  allLinks.value = res.data.links
+  loading.value = false
+
+  chart = echarts.init(chartRef.value)
+  chart.setOption(chartOption(allNodes.value, allLinks.value))
+
   chart.on('click', (params) => {
     if (params.data?.value) {
       detail.value = { name: params.name, content: params.data.value }
       dialogVisible.value = true
     }
   })
+}
+
+// tab 切换：本地过滤重渲染（不重新请求）
+function switchTheme(themeId) {
+  activeTheme.value = themeId
+  const { nodes, links } = subGraph(themeId)
+  chart?.setOption(chartOption(nodes, links), { replaceMerge: ['series'] })
 }
 
 function onResize() {
@@ -126,9 +170,18 @@ window.addEventListener('resize', onResize)
       <div class="graph-header">
         <h3 style="margin: 0">🗺️ 知识图谱</h3>
         <span class="tip">
-          全部学习主题与文章的总览图 · 滚轮缩放 · 拖拽节点 · 悬停看摘要 · 点击查看全文
+          {{ activeTheme ? `当前主题 ${themeCount} 个节点` : '全部学习主题与文章的总览图' }} · 滚轮缩放 · 拖拽节点 · 悬停看摘要 · 点击查看全文
         </span>
       </div>
+
+      <!-- 主题 tab：全部 + 每个主题一个 tab（为了好看与好切换） -->
+      <div class="theme-tabs">
+        <el-radio-group v-model="activeTheme" size="small" @change="switchTheme">
+          <el-radio-button value="">🗺️ 全部</el-radio-button>
+          <el-radio-button v-for="t in themes" :key="t.id" :value="t.id">{{ t.name }}</el-radio-button>
+        </el-radio-group>
+      </div>
+
       <!-- 图谱画布 -->
       <div ref="chartRef" class="graph-canvas"></div>
     </el-card>
@@ -145,7 +198,7 @@ window.addEventListener('resize', onResize)
   display: flex;
   align-items: baseline;
   gap: 14px;
-  margin-bottom: 8px;
+  margin-bottom: 10px;
 }
 
 .tip {
@@ -153,9 +206,23 @@ window.addEventListener('resize', onResize)
   font-size: 13px;
 }
 
+/* 主题 tab：可换行，移动端横向滚动 */
+.theme-tabs {
+  margin-bottom: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #f0f0f0;
+  overflow-x: auto;
+}
+
+.theme-tabs :deep(.el-radio-group) {
+  display: inline-flex;
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+
 .graph-canvas {
-  height: calc(100vh - 240px);
-  min-height: 480px;
+  height: calc(100vh - 300px);
+  min-height: 460px;
   width: 100%;
 }
 
@@ -164,5 +231,16 @@ window.addEventListener('resize', onResize)
   line-height: 1.9;
   color: #606266;
   margin: 0;
+}
+
+/* 移动端：tab 不换行改横向滚动 */
+@media (max-width: 768px) {
+  .theme-tabs :deep(.el-radio-group) {
+    flex-wrap: nowrap;
+  }
+
+  .graph-canvas {
+    height: calc(100vh - 320px);
+  }
 }
 </style>
