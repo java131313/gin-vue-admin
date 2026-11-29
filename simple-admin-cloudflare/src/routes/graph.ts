@@ -46,6 +46,30 @@ graphRoutes.get('/graph/knowledge', async (c: AppCtx) => {
     }
   }
 
+  // 学Golang：Go 学习资料（按分类分组）
+  nodes.push({ id: 'golang', name: '🐹 学Golang', category: 1, symbolSize: 42, value: 'Go 语言学习资料：基础/框架/代码题' })
+  links.push({ source: 'center', target: 'golang' })
+
+  const goCatNames: Record<string, string> = { basics: '基础知识', framework: '框架知识', code: '代码题' }
+  const goCatNode: Record<string, string> = {}
+  const goContents = (await c.env.DB.prepare('SELECT id, category, title, summary FROM go_contents ORDER BY category, sort, id').all<any>()).results || []
+  for (const gc of goContents) {
+    if (!goCatNode[gc.category]) {
+      const nid = `gocat-${gc.category}`
+      goCatNode[gc.category] = nid
+      nodes.push({ id: nid, name: goCatNames[gc.category] || gc.category, category: 2, symbolSize: 26 })
+      links.push({ source: 'golang', target: nid })
+    }
+    nodes.push({
+      id: `gc${gc.id}`,
+      name: gc.title,
+      category: 4,
+      symbolSize: 12,
+      value: gc.summary,
+    })
+    links.push({ source: goCatNode[gc.category], target: `gc${gc.id}` })
+  }
+
   // 阅读文章：阅读 → 语言 → 文章
   nodes.push({ id: 'read', name: '📖 阅读文章', category: 1, symbolSize: 42, value: '经典美语与日语阅读，阅读中选词可收藏进词库' })
   links.push({ source: 'center', target: 'read' })
