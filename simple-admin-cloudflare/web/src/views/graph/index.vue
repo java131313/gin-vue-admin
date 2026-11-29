@@ -46,20 +46,40 @@ const themes = computed(() =>
 )
 
 // 过滤出某主题的子图：center + 主题 + 其分类 + 分类下的知识点/文章
+// 叶子太多的分类只显示前 20 个，其余聚合为「…还有 N 个」节点（保持图清爽好看）
 function subGraph(themeId) {
   if (!themeId) return { nodes: allNodes.value, links: allLinks.value }
+  const LEAF_LIMIT = 20
   const keep = new Set(['center', themeId])
-  // 第一遍：主题的直接子节点（知识分类/语言分类）
+  const extraNodes = []
+  const extraLinks = []
+  // 主题的直接子节点（知识分类/语言分类）
+  const catIds = []
   allLinks.value.forEach((l) => {
-    if (l.source === themeId) keep.add(l.target)
+    if (l.source === themeId) {
+      keep.add(l.target)
+      catIds.push(l.target)
+    }
   })
-  // 第二遍：分类的子节点（知识点/文章）
-  allLinks.value.forEach((l) => {
-    if (keep.has(l.source) && l.source !== 'center') keep.add(l.target)
+  // 每个分类下的叶子：前 20 个正常显示，超出聚合
+  catIds.forEach((catId) => {
+    const children = allLinks.value.filter((l) => l.source === catId).map((l) => l.target)
+    children.slice(0, LEAF_LIMIT).forEach((c) => keep.add(c))
+    if (children.length > LEAF_LIMIT) {
+      const aggId = `${catId}-more`
+      extraNodes.push({
+        id: aggId,
+        name: `…还有 ${children.length - LEAF_LIMIT} 个`,
+        category: 2,
+        symbolSize: 14,
+        value: `该分类共 ${children.length} 个条目，图中显示前 ${LEAF_LIMIT} 个`
+      })
+      extraLinks.push({ source: catId, target: aggId })
+    }
   })
   return {
-    nodes: allNodes.value.filter((n) => keep.has(n.id)),
-    links: allLinks.value.filter((l) => keep.has(l.source) && keep.has(l.target))
+    nodes: [...allNodes.value.filter((n) => keep.has(n.id)), ...extraNodes],
+    links: [...allLinks.value.filter((l) => keep.has(l.source) && keep.has(l.target)), ...extraLinks]
   }
 }
 
