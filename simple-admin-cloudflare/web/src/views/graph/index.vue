@@ -94,8 +94,8 @@ function chartOption(nodes, links) {
         draggable: true,
         focusNodeAdjacency: true,
         force: {
-          // 单主题节点少：斥力调大更稀疏好看；全图节点多：斥力小防拥挤
-          repulsion: isAll ? 450 : 900,
+          // 斥力按节点数缩放：节点越多越稀疏（大主题也不挤）
+          repulsion: isAll ? 450 : Math.min(2200, Math.max(600, nodes.length * 5)),
           edgeLength: isAll ? [70, 170] : [90, 200],
           gravity: isAll ? 0.06 : 0.04,
           friction: 0.3,
