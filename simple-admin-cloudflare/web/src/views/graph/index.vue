@@ -87,9 +87,9 @@ function chartOption(nodes, links) {
     repulsion = 650
     edge = [70, 160]
   } else {
-    zoom = 0.55
-    repulsion = 500
-    edge = [50, 120]
+    zoom = 0.5
+    repulsion = 1500
+    edge = [40, 90]
   }
   return {
     tooltip: {
