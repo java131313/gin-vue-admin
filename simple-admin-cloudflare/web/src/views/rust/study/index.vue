@@ -5,7 +5,7 @@
 //
 // 「在线运行」把代码发给后端，由后端代理到 Rust 官方 Playground（play.rust-lang.org/evaluate.json），
 // 不需要本地安装 Rust 就能跑代码（Playground 预装 serde/tokio/clap 等热门 crate）。
-import { ref, watch } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { getRustContents, runRustCode } from '@/api/rust'
 
 const CATEGORIES = {
@@ -70,6 +70,10 @@ async function onRun() {
     running.value = false
   }
 }
+
+// 基础/框架的示例代码：完整程序（含 fn main）才显示「运行代码」按钮
+// （Playground 预装 serde/tokio/clap/tracing/rayon 等 crate，带这些依赖的完整程序也能跑）
+const canRun = computed(() => !!active.value?.code && active.value.code.includes('fn main'))
 
 watch(category, load)
 load()
@@ -142,10 +146,20 @@ load()
           </template>
         </template>
 
-        <!-- ===== 基础/框架：直接展示示例代码 ===== -->
+        <!-- ===== 基础/框架：示例代码，完整程序可直接在线运行 ===== -->
         <template v-else-if="active.code">
           <h4 class="code-title">示例代码</h4>
           <pre class="code-block"><code>{{ active.code }}</code></pre>
+          <div v-if="canRun" class="code-actions">
+            <el-button type="success" size="small" :icon="'VideoPlay'" :loading="running" @click="onRun">
+              运行代码
+            </el-button>
+          </div>
+          <!-- 运行输出 -->
+          <div v-if="runOutput" class="run-output" :class="{ error: runError }">
+            <div class="run-label">运行结果：</div>
+            <pre>{{ runOutput }}</pre>
+          </div>
         </template>
       </template>
     </el-drawer>
