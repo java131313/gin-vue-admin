@@ -151,6 +151,40 @@ contentRoutes.post('/rust/run', async (c: AppCtx) => {
   }
 })
 
+// ---------- Node.js 在线运行（代理 Wandbox 沙箱，登录即可） ----------
+
+contentRoutes.post('/node/run', async (c: AppCtx) => {
+  const { code } = await c.req.json().catch(() => ({ code: '' }))
+  if (!code || !code.trim()) return fail(c, 1, '代码不能为空')
+  if (code.length > 10000) return fail(c, 1, '代码太长了（超过 10000 字符），请精简后再运行')
+  let lastErr = ''
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const resp = await fetch('https://wandbox.org/api/compile.json', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'User-Agent': 'simple-admin-node-learn/1.0' },
+        body: JSON.stringify({ compiler: 'nodejs-20.17.0', code }),
+      })
+      const data: any = await resp.json()
+      // OCI 资源不足等临时错误重试一次
+      if (data.status === '126' && !data.program_output && String(data.program_error || '').includes('OCI')) {
+        lastErr = '沙箱临时资源不足'
+        await new Promise((r) => setTimeout(r, 500))
+        continue
+      }
+      let out = ''
+      if (data.compiler_error) out += '【编译错误】\n' + data.compiler_error + '\n'
+      if (data.program_error) out += data.program_error + (data.program_error.endsWith('\n') ? '' : '\n')
+      out += data.program_output || ''
+      if (!out) out = data.status === '0' ? '（程序运行成功，但没有输出）' : `（程序异常退出，退出码 ${data.status}，没有输出）`
+      return ok(c, { output: out })
+    } catch (e: any) {
+      lastErr = e.message
+    }
+  }
+  return fail(c, 1, `连接 Node 在线运行服务失败：${lastErr}`)
+})
+
 // ---------- 各类内容：学习端（登录即可） ----------
 
 contentRoutes.get('/ai/contents', async (c: AppCtx) => {
