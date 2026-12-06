@@ -1,0 +1,438 @@
+<script setup>
+// Rust 在线编辑器 —— 编辑 Sealos 对象存储中的 .rs 文件，代码经后端代理到 Rust Playground 运行
+//
+// 上半区代码编辑（等宽字体，Tab 缩进），下半区运行输出；
+// 文件存对象存储 code/rust/ 目录（纯文本，可与本地 IDE 互换）。
+import { ref, onMounted } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { listRustFiles, readRustFile, saveRustFile, uploadRustFile, isRustFile, emptyRust } from '@/api/rusteditor'
+import { runRustCode } from '@/api/rust'
+import { deleteNote } from '@/api/notes'
+import DirNav from '@/components/DirNav.vue'
+
+const files = ref([])
+const current = ref(null) // 当前打开的 key
+const code = ref('') // 编辑器内容
+const savedCode = ref('') // 上次保存的内容（脏检查）
+const loading = ref(false)
+const saving = ref(false)
+const fileInputRef = ref(null)
+
+// 运行相关
+const running = ref(false)
+const runOutput = ref('')
+const runError = ref(false)
+
+const dirty = () => current.value && code.value !== savedCode.value
+
+// ---------- 文件操作 ----------
+async function loadFiles() {
+  loading.value = true
+  try {
+    const list = await listRustFiles()
+    files.value = list.filter((f) => !f.isDir && isRustFile(f.name))
+  } catch (e) {
+    ElMessage.error(e.message)
+  } finally {
+    loading.value = false
+  }
+}
+
+async function openFile(row) {
+  if (dirty()) {
+    try {
+      await ElMessageBox.confirm('当前文件有未保存修改，切换后将丢失，继续吗？', '未保存', {
+        type: 'warning',
+        confirmButtonText: '放弃修改',
+        cancelButtonText: '再想想'
+      })
+    } catch {
+      return
+    }
+  }
+  loading.value = true
+  try {
+    const text = await readRustFile(row.key)
+    code.value = text
+    savedCode.value = text
+    current.value = row.key
+    runOutput.value = ''
+  } catch (e) {
+    ElMessage.error(e.message)
+  } finally {
+    loading.value = false
+  }
+}
+
+async function save() {
+  if (!current.value || saving.value) return
+  saving.value = true
+  try {
+    await saveRustFile(current.value, code.value)
+    savedCode.value = code.value
+    ElMessage.success('已保存到对象存储')
+  } catch (e) {
+    ElMessage.error(e.message)
+  } finally {
+    saving.value = false
+  }
+}
+
+// ---------- 在线运行（Rust Playground） ----------
+async function run() {
+  if (!code.value.trim() || running.value) return
+  running.value = true
+  runOutput.value = ''
+  runError.value = false
+  try {
+    const res = await runRustCode(code.value)
+    runOutput.value = res.data.output
+    runError.value = runOutput.value.includes('【编译') || runOutput.value.includes('panic')
+  } catch {
+    /* 错误已由拦截器提示 */
+  } finally {
+    running.value = false
+  }
+}
+
+function download() {
+  if (!current.value) return
+  const blob = new Blob([code.value], { type: 'text/plain;charset=utf-8' })
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(blob)
+  a.download = current.value.split('/').pop()
+  a.click()
+  URL.revokeObjectURL(a.href)
+}
+
+async function create() {
+  const { value } = await ElMessageBox.prompt('新文件名称（存入 code/rust/ 目录）', '新建 Rust 文件', {
+    inputPlaceholder: '例如：hello',
+    inputPattern: /^[^/]+$/,
+    inputErrorMessage: '名称不能为空且不能含 /'
+  })
+  const name = value.trim().replace(/\.rs$/i, '')
+  const key = 'code/rust/' + name + '.rs'
+  await saveRustFile(key, emptyRust(name))
+  await loadFiles()
+  const row = files.value.find((f) => f.key === key)
+  if (row) openFile(row)
+}
+
+function triggerUpload() {
+  fileInputRef.value?.click()
+}
+
+async function onUpload(e) {
+  const file = e.target.files?.[0]
+  e.target.value = ''
+  if (!file) return
+  if (!isRustFile(file.name)) {
+    ElMessage.warning('只支持 .rs 文件')
+    return
+  }
+  try {
+    const text = await file.text()
+    await uploadRustFile(file.name, text)
+    ElMessage.success('已上传到 code/rust/ 目录')
+    loadFiles()
+  } catch (err) {
+    ElMessage.error('上传失败：' + err.message)
+  }
+}
+
+async function remove(row) {
+  try {
+    await ElMessageBox.confirm(`确定删除「${row.name}」吗？存储中不可恢复！`, '删除确认', {
+      type: 'error',
+      confirmButtonText: '永久删除'
+    })
+  } catch {
+    return
+  }
+  await deleteNote(row.key)
+  if (current.value === row.key) {
+    current.value = null
+    code.value = ''
+    savedCode.value = ''
+    runOutput.value = ''
+  }
+  loadFiles()
+  ElMessage.success('已删除')
+}
+
+// Tab 键插入制表符；Ctrl/⌘+S 保存；Ctrl/⌘+Enter 运行
+function onKeydown(e) {
+  if (e.key === 'Tab' && e.target.classList?.contains('code-input')) {
+    e.preventDefault()
+    const el = e.target
+    const { selectionStart: s, selectionEnd: t } = el
+    code.value = code.value.slice(0, s) + '\t' + code.value.slice(t)
+    requestAnimationFrame(() => el.setSelectionRange(s + 1, s + 1))
+  }
+  if ((e.ctrlKey || e.metaKey) && e.key === 's') {
+    e.preventDefault()
+    save()
+  }
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+    e.preventDefault()
+    run()
+  }
+}
+
+onMounted(loadFiles)
+</script>
+
+<template>
+  <div class="editor-page" @keydown="onKeydown">
+    <!-- 左侧：文件列表（桌面内联 / 手机悬浮抽屉） -->
+    <DirNav title="Rust 文件" :current="current || ''">
+      <template #toolbar>
+        <el-tooltip content="新建文件" placement="top">
+          <el-button size="small" :icon="'Plus'" circle @click="create" />
+        </el-tooltip>
+        <el-tooltip content="上传 .rs" placement="top">
+          <el-button size="small" :icon="'Upload'" circle @click="triggerUpload" />
+        </el-tooltip>
+      </template>
+      <template #default="{ close }">
+        <div
+          v-for="row in files"
+          :key="row.key"
+          class="side-item"
+          :class="{ active: current === row.key }"
+          @click="openFile(row); close()"
+        >
+          <span class="icon">🦀</span>
+          <span class="name">{{ row.name }}</span>
+          <el-button link type="danger" size="small" class="del" @click.stop="remove(row)">删</el-button>
+        </div>
+      </template>
+    </DirNav>
+    <input ref="fileInputRef" type="file" accept=".rs" style="display: none" @change="onUpload" />
+
+    <!-- 右侧：编辑 + 运行 -->
+    <div class="main">
+      <div v-if="current" class="toolbar">
+        <span class="file-path" :title="current">{{ current }}</span>
+        <span v-if="dirty()" class="dirty">● 未保存</span>
+        <span class="spacer" />
+        <el-button type="success" size="small" :icon="'VideoPlay'" :loading="running" @click="run">
+          运行
+        </el-button>
+        <el-button size="small" @click="download">下载</el-button>
+        <el-button type="primary" size="small" :loading="saving" :disabled="!dirty()" @click="save">
+          保存
+        </el-button>
+      </div>
+
+      <div v-if="current" class="editor-split">
+        <!-- 代码编辑 -->
+        <div class="code-pane">
+          <textarea
+            v-model="code"
+            class="code-input"
+            spellcheck="false"
+            placeholder='fn main() {&#10;    println!("Hello");&#10;}'
+          />
+        </div>
+        <!-- 运行输出 -->
+        <div class="output-pane">
+          <div class="output-label">运行结果（Ctrl/⌘+Enter 运行，走 Rust 官方 Playground（预装 serde/tokio 等 crate））</div>
+          <pre v-if="runOutput" class="output" :class="{ error: runError }">{{ runOutput }}</pre>
+          <el-empty v-else description="点击「运行」查看输出" :image-size="70" />
+        </div>
+      </div>
+
+      <div v-if="!current" class="welcome">
+        <div class="welcome-icon">🦀</div>
+        <h3>Rust 在线编辑器</h3>
+        <p class="welcome-tip">
+          文件存对象存储 code/rust/ 目录，在线编辑 .rs 源码；
+          <br />「运行」把代码发给 Rust 官方 Playground 执行并回显输出。Ctrl/⌘+S 保存，Ctrl/⌘+Enter 运行。
+        </p>
+      </div>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.editor-page {
+  display: flex;
+  gap: 12px;
+  height: calc(100vh - 140px);
+}
+
+/* ---------- 左侧文件列表 ---------- */
+.side-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  margin-bottom: 4px;
+  font-size: 13px;
+}
+
+.side-item:hover {
+  background: #f5f7fa;
+}
+
+.side-item.active {
+  background: #ecf5ff;
+}
+
+.side-item .name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #303133;
+}
+
+.side-item .del {
+  opacity: 0;
+}
+
+.side-item:hover .del {
+  opacity: 1;
+}
+
+/* ---------- 右侧编辑运行 ---------- */
+.main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: #fff;
+  border: 1px solid #ebeef5;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid #ebeef5;
+}
+
+.file-path {
+  font-size: 13px;
+  color: #606266;
+  font-family: monospace;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 36%;
+}
+
+.dirty {
+  color: #e6a23c;
+  font-size: 12px;
+}
+
+.spacer {
+  flex: 1;
+}
+
+.editor-split {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.code-pane {
+  flex: 3;
+  display: flex;
+  min-height: 0;
+  border-bottom: 1px solid #ebeef5;
+}
+
+.code-input {
+  flex: 1;
+  border: none;
+  outline: none;
+  resize: none;
+  padding: 14px;
+  font-family: 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 13px;
+  line-height: 1.7;
+  color: #303133;
+  background: #fafbfc;
+  tab-size: 4;
+}
+
+.output-pane {
+  flex: 2;
+  overflow: auto;
+  padding: 10px 14px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.output-label {
+  font-size: 12px;
+  color: #909399;
+  margin-bottom: 6px;
+}
+
+.output {
+  margin: 0;
+  background: #f0f9eb;
+  border: 1px solid #e1f3d8;
+  border-radius: 8px;
+  padding: 10px 14px;
+  font-family: 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 13px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  word-break: break-all;
+  overflow: auto;
+}
+
+.output.error {
+  background: #fef0f0;
+  border-color: #fde2e2;
+}
+
+/* 欢迎页 */
+.welcome {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.welcome-icon {
+  font-size: 48px;
+}
+
+.welcome-tip {
+  color: #909399;
+  line-height: 1.9;
+  margin-top: 12px;
+}
+
+/* 移动端 */
+@media (max-width: 768px) {
+  .editor-page {
+    flex-direction: column;
+    height: auto;
+  }
+
+  .editor-split {
+    min-height: 70vh;
+  }
+
+  .code-pane {
+    min-height: 260px;
+  }
+}
+</style>
