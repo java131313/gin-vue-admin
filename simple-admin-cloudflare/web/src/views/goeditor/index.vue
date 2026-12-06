@@ -6,7 +6,7 @@
 import { ref, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { listGoFiles, readGoFile, saveGoFile, uploadGoFile, isGoFile, emptyGo } from '@/api/goeditor'
-import { runGoCode } from '@/api/go'
+import { runGoCode, getGoContents } from '@/api/go'
 import { deleteNote } from '@/api/notes'
 import DirNav from '@/components/DirNav.vue'
 
@@ -180,6 +180,50 @@ function onKeydown(e) {
   }
 }
 
+// ---------- 从「学Golang」学习内容导入代码 ----------
+const importDlg = ref(false)
+const importCat = ref('basics')
+const importList = ref([])
+const importLoading = ref(false)
+
+function openImport() {
+  importDlg.value = true
+  loadImportList()
+}
+
+async function loadImportList() {
+  importLoading.value = true
+  try {
+    const res = await getGoContents({ category: importCat.value })
+    importList.value = res.data.filter((it) => it.code && it.code.trim())
+  } finally {
+    importLoading.value = false
+  }
+}
+
+// 标题转安全文件名（去掉路径与特殊字符）
+const safeName = (t) => t.replace(/[\\/:*?"<>|]/g, '-').trim()
+
+async function doImport(it) {
+  const name = safeName(it.title)
+  let key = 'code/go/' + name + '.go'
+  let n = 2
+  while (files.value.some((f) => f.key === key)) {
+    key = `code/go/${name}-${n}.go` // 同名自动加序号
+    n++
+  }
+  try {
+    await saveGoFile(key, it.code)
+    ElMessage.success(`已导入为 ${key.split('/').pop()}`)
+    importDlg.value = false
+    await loadFiles()
+    const row = files.value.find((f) => f.key === key)
+    if (row) openFile(row)
+  } catch (e) {
+    ElMessage.error('导入失败：' + e.message)
+  }
+}
+
 onMounted(loadFiles)
 </script>
 
@@ -190,6 +234,9 @@ onMounted(loadFiles)
       <template #toolbar>
         <el-tooltip content="新建文件" placement="top">
           <el-button size="small" :icon="'Plus'" circle @click="create" />
+        </el-tooltip>
+        <el-tooltip content="从「学Golang」导入" placement="top">
+          <el-button size="small" :icon="'Collection'" circle @click="openImport" />
         </el-tooltip>
         <el-tooltip content="上传 .go" placement="top">
           <el-button size="small" :icon="'Upload'" circle @click="triggerUpload" />
@@ -253,6 +300,25 @@ onMounted(loadFiles)
         </p>
       </div>
     </div>
+
+    <!-- 从「学Golang」导入代码 -->
+    <el-dialog v-model="importDlg" title="从「学Golang」导入代码" width="540px" destroy-on-close>
+      <el-radio-group v-model="importCat" size="small" @change="loadImportList">
+        <el-radio-button value="basics">基础知识</el-radio-button>
+        <el-radio-button value="framework">框架知识</el-radio-button>
+        <el-radio-button value="code">代码题</el-radio-button>
+      </el-radio-group>
+      <div v-loading="importLoading" class="import-list">
+        <div v-for="it in importList" :key="it.id" class="import-item">
+          <div class="import-info">
+            <div class="import-title">{{ it.title }}</div>
+            <div class="import-summary">{{ it.summary }}</div>
+          </div>
+          <el-button size="small" type="primary" plain @click="doImport(it)">导入</el-button>
+        </div>
+        <el-empty v-if="!importLoading && importList.length === 0" description="该分类下没有带代码的内容" :image-size="60" />
+      </div>
+    </el-dialog>
   </div>
 </template>
 
@@ -398,6 +464,39 @@ onMounted(loadFiles)
 .output.error {
   background: #fef0f0;
   border-color: #fde2e2;
+}
+
+/* 导入对话框 */
+.import-list {
+  margin-top: 12px;
+  max-height: 50vh;
+  overflow-y: auto;
+}
+
+.import-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 6px;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+.import-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.import-title {
+  font-size: 14px;
+  color: #303133;
+}
+
+.import-summary {
+  font-size: 12px;
+  color: #909399;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* 欢迎页 */
