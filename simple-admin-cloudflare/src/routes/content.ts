@@ -185,14 +185,42 @@ contentRoutes.post('/node/run', async (c: AppCtx) => {
   return fail(c, 1, `连接 Node 在线运行服务失败：${lastErr}`)
 })
 
-// ---------- Java 在线运行（代理 Wandbox OpenJDK，登录即可） ----------
+// ---------- Java 在线运行（主通道 Compiler Explorer JDK27，备用 Wandbox，登录即可） ----------
 
 contentRoutes.post('/java/run', async (c: AppCtx) => {
   const { code } = await c.req.json().catch(() => ({ code: '' }))
   if (!code || !code.trim()) return fail(c, 1, '代码不能为空')
   if (code.length > 10000) return fail(c, 1, '代码太长了（超过 10000 字符），请精简后再运行')
-  // Wandbox 以 prog.java 编译，public class 会要求文件名匹配——自动降级首个 public class
+  // 两个平台都以固定文件名编译，public class 会要求文件名匹配——自动降级
   const src = code.replace('public class', 'class')
+
+  // 主通道：godbolt.org（编译+执行一次请求，实测 ~5s）
+  try {
+    const resp = await fetch('https://godbolt.org/api/compiler/java2700/compile', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'User-Agent': 'simple-admin-java-learn/1.0' },
+      body: JSON.stringify({
+        source: src,
+        options: { userArguments: '', executeParameters: { args: [], stdin: '' }, filters: { execute: true } },
+      }),
+    })
+    if (resp.ok) {
+      const d: any = await resp.json()
+      const join = (ls: any[]) => (ls || []).map((l: any) => l.text).join('\n') + ((ls || []).length ? '\n' : '')
+      if (d.code !== 0 || !d.execResult) {
+        let out = '【编译错误】\n' + join(d.stderr)
+        if (d.stdout?.length) out += join(d.stdout)
+        return ok(c, { output: out })
+      }
+      let out = join(d.execResult.stdout) + join(d.execResult.stderr)
+      if (!out) out = d.execResult.code === 0 ? '（程序运行成功，但没有输出）' : `（程序异常退出，退出码 ${d.execResult.code}，没有输出）`
+      return ok(c, { output: out })
+    }
+  } catch {
+    /* 落入备用通道 */
+  }
+
+  // 备用通道：Wandbox
   let lastErr = ''
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
