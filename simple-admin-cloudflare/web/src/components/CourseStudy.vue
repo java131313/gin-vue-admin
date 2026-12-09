@@ -17,7 +17,9 @@ const MODULES = {
   react: { name: '🔵 学React', runnable: false },
   java: { name: '☕ 学Java', runnable: false },
   python: { name: '🐍 学Python', runnable: false },
-  redis: { name: '🔴 学Redis', runnable: false }
+  redis: { name: '🔴 学Redis', runnable: false },
+  network: { name: '🌐 学网络', runnable: false },
+  os: { name: '🖥️ 学操作系统', runnable: false }
 }
 const CATEGORIES = {
   basics: '📘 基础知识',
