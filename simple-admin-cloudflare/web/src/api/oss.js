@@ -34,5 +34,12 @@ export async function ossFetch(url, options = {}) {
     if (res.status === 401) msg = '登录已过期，请重新登录'
     throw new Error(msg)
   }
+  // 双端鉴权中间件在令牌缺失/过期时返回 HTTP 200 + {code:401,msg}，这里统一转成异常
+  if ((res.headers.get('Content-Type') || '').includes('application/json')) {
+    const j = await res.clone().json().catch(() => null)
+    if (j && typeof j.code === 'number' && j.code !== 0) {
+      throw new Error(j.msg || '请求失败')
+    }
+  }
   return res
 }
