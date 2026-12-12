@@ -247,4 +247,22 @@ export const SCHEMA_SQL: string[] = [
   )`,
   `CREATE INDEX IF NOT EXISTS idx_ai_chats_user ON ai_chats (user_id, id DESC)`,
   `CREATE INDEX IF NOT EXISTS idx_ai_chats_module ON ai_chats (module_id)`,
+
+  // ---------- 三语词卡（中・日・英 + SVG 插画入库，与 Go 版 vocab_cards 对应） ----------
+  `CREATE TABLE IF NOT EXISTS vocab_cards (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    num INTEGER NOT NULL UNIQUE,
+    slug TEXT NOT NULL UNIQUE,
+    en TEXT NOT NULL,
+    ja TEXT NOT NULL,
+    romaji TEXT DEFAULT '',
+    zh TEXT NOT NULL,
+    theme TEXT DEFAULT '',
+    bg1 TEXT DEFAULT '',
+    bg2 TEXT DEFAULT '',
+    svg TEXT DEFAULT '',
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_vocab_cards_theme ON vocab_cards (theme)`,
 ]

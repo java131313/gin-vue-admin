@@ -22,6 +22,7 @@ import { graphRoutes } from './routes/graph'
 import { aiqaRoutes } from './routes/aiqa'
 import { proxyRoutes, wsProxyUpgrade } from './routes/proxy'
 import { ossRoutes } from './routes/oss'
+import { vocabRoutes } from './routes/vocab'
 import { ProxyDO } from './proxy-do'
 
 export { ProxyDO }
@@ -101,6 +102,17 @@ authed.use('/custom/modules-admin/*', managePerm('template:list', 'template:crea
 authed.use('/custom/modules-admin', managePerm('template:list', 'template:create', 'template:update', 'template:delete'))
 authed.use('/custom/items-admin/*', managePerm('template:list', 'template:create', 'template:update', 'template:delete'))
 authed.use('/custom/items-admin', managePerm('template:list', 'template:create', 'template:update', 'template:delete'))
+// 三语词卡：GET 浏览登录即可；POST/PUT/DELETE 需对应按钮权限
+authed.use('/vocab-cards', (c, next) => {
+  const m = c.req.method
+  if (m === 'GET') return next()
+  return requirePerm(m === 'POST' ? 'vocab:create' : 'vocab:update')(c, next)
+})
+authed.use('/vocab-cards/*', (c, next) => {
+  const m = c.req.method
+  if (m === 'GET') return next()
+  return requirePerm(m === 'PUT' ? 'vocab:update' : 'vocab:delete')(c, next)
+})
 
 // 业务路由
 authed.route('/', authRoutes)    // /auth/info、/auth/logout、/users、/roles、/menus
@@ -112,6 +124,7 @@ authed.route('/', graphRoutes)   // /graph/*
 authed.route('/', aiqaRoutes)    // /aiqa/*（Workers AI 问答存档，登录即可）
 authed.route('/', proxyRoutes)   // /proxy/*（网页快照：服务端抓取存 KV，登录即可）
 authed.route('/', ossRoutes)     // /oss/*（Sealos S3 SigV4 签名代理，密钥存 Secrets，登录即可）
+authed.route('/', vocabRoutes)   // /vocab-cards/*（三语词卡：D1 存字段+SVG，可在线编辑预览）
 
 app.route('/api', authed)
 
