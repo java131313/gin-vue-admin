@@ -23,6 +23,8 @@ import { aiqaRoutes } from './routes/aiqa'
 import { proxyRoutes, wsProxyUpgrade } from './routes/proxy'
 import { ossRoutes } from './routes/oss'
 import { vocabRoutes } from './routes/vocab'
+import { grammarRoutes } from './routes/grammar'
+import { jpGrammarRoutes } from './routes/jp_grammar'
 import { ProxyDO } from './proxy-do'
 
 export { ProxyDO }
@@ -113,6 +115,22 @@ authed.use('/vocab-cards/*', (c, next) => {
   if (m === 'GET') return next()
   return requirePerm(m === 'PUT' ? 'vocab:update' : 'vocab:delete')(c, next)
 })
+// 英语词法：GET 登录即可；POST/PUT/DELETE 需 grammar:* 权限
+for (const p of ['/grammar/lessons', '/grammar/lessons/*', '/grammar/sentences', '/grammar/sentences/*', '/grammar/quizzes', '/grammar/quizzes/*']) {
+  authed.use(p, (c, next) => {
+    const m = c.req.method
+    if (m === 'GET') return next()
+    return requirePerm(m === 'POST' ? 'grammar:create' : m === 'PUT' ? 'grammar:update' : 'grammar:delete')(c, next)
+  })
+}
+// 日语词法：GET 登录即可；POST/PUT/DELETE 需 jp-grammar:* 权限
+for (const p of ['/jp-grammar/lessons', '/jp-grammar/lessons/*', '/jp-grammar/sentences', '/jp-grammar/sentences/*', '/jp-grammar/quizzes', '/jp-grammar/quizzes/*']) {
+  authed.use(p, (c, next) => {
+    const m = c.req.method
+    if (m === 'GET') return next()
+    return requirePerm(m === 'POST' ? 'jp-grammar:create' : m === 'PUT' ? 'jp-grammar:update' : 'jp-grammar:delete')(c, next)
+  })
+}
 
 // 业务路由
 authed.route('/', authRoutes)    // /auth/info、/auth/logout、/users、/roles、/menus
@@ -125,6 +143,8 @@ authed.route('/', aiqaRoutes)    // /aiqa/*（Workers AI 问答存档，登录�
 authed.route('/', proxyRoutes)   // /proxy/*（网页快照：服务端抓取存 KV，登录即可）
 authed.route('/', ossRoutes)     // /oss/*（Sealos S3 SigV4 签名代理，密钥存 Secrets，登录即可）
 authed.route('/', vocabRoutes)   // /vocab-cards/*（三语词卡：D1 存字段+SVG，可在线编辑预览）
+authed.route('/', grammarRoutes) // /grammar/*（英语词法：课程/拆解例句/语域练习）
+authed.route('/', jpGrammarRoutes) // /jp-grammar/*（日语词法：课程/拆解例句/语域练习）
 
 app.route('/api', authed)
 

@@ -265,4 +265,83 @@ export const SCHEMA_SQL: string[] = [
     updated_at TEXT DEFAULT CURRENT_TIMESTAMP
   )`,
   `CREATE INDEX IF NOT EXISTS idx_vocab_cards_theme ON vocab_cards (theme)`,
+
+  // ---------- 英语词法分析（课程 / 拆解例句 / 语域练习） ----------
+  `CREATE TABLE IF NOT EXISTS grammar_lessons (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    category TEXT NOT NULL,
+    title TEXT NOT NULL,
+    summary TEXT DEFAULT '',
+    content TEXT DEFAULT '',
+    formal_example TEXT DEFAULT '',
+    informal_example TEXT DEFAULT '',
+    pitfall TEXT DEFAULT '',
+    sort INTEGER DEFAULT 0,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+  )`,
+  `CREATE TABLE IF NOT EXISTS grammar_sentences (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    sentence TEXT NOT NULL UNIQUE,
+    translation TEXT DEFAULT '',
+    register TEXT NOT NULL DEFAULT 'neutral',
+    tokens TEXT DEFAULT '[]',
+    explanation TEXT DEFAULT '',
+    alt_sentence TEXT DEFAULT '',
+    alt_note TEXT DEFAULT '',
+    sort INTEGER DEFAULT 0,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+  )`,
+  `CREATE TABLE IF NOT EXISTS grammar_quizzes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    category TEXT NOT NULL,
+    scene TEXT DEFAULT '',
+    question TEXT NOT NULL,
+    options TEXT NOT NULL DEFAULT '[]',
+    answer INTEGER NOT NULL DEFAULT 0,
+    explanation TEXT DEFAULT '',
+    sort INTEGER DEFAULT 0,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+  )`,
+  `CREATE TABLE IF NOT EXISTS jp_grammar_lessons (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    category TEXT NOT NULL,
+    title TEXT NOT NULL,
+    summary TEXT DEFAULT '',
+    content TEXT DEFAULT '',
+    formal_example TEXT DEFAULT '',
+    informal_example TEXT DEFAULT '',
+    pitfall TEXT DEFAULT '',
+    sort INTEGER DEFAULT 0,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+  )`,
+  `CREATE TABLE IF NOT EXISTS jp_grammar_sentences (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    sentence TEXT NOT NULL UNIQUE,
+    reading TEXT DEFAULT '',
+    translation TEXT DEFAULT '',
+    register TEXT NOT NULL DEFAULT 'neutral',
+    tokens TEXT DEFAULT '[]',
+    explanation TEXT DEFAULT '',
+    alt_sentence TEXT DEFAULT '',
+    alt_note TEXT DEFAULT '',
+    sort INTEGER DEFAULT 0,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+  )`,
+  `CREATE TABLE IF NOT EXISTS jp_grammar_quizzes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    category TEXT NOT NULL,
+    scene TEXT DEFAULT '',
+    question TEXT NOT NULL,
+    options TEXT NOT NULL DEFAULT '[]',
+    answer INTEGER NOT NULL DEFAULT 0,
+    explanation TEXT DEFAULT '',
+    sort INTEGER DEFAULT 0,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+  )`,
 ]
