@@ -17,6 +17,11 @@ export type Env = {
   GITHUB_PAT?: string         // 历史遗留 secret（GitHub Models 已退役，未引用，可删）
   KIMI_API_KEY?: string       // Kimi API Key（可选）
   KIMI_MODEL?: string         // Kimi 模型名（可选）
+  SEALOS_S3_ENDPOINT?: string // Sealos S3 端点（默认 https://objectstorageapi.bja.sealos.run）
+  SEALOS_S3_BUCKET?: string   // Sealos 存储桶（默认 mpzfivcp-watchwonderful）
+  SEALOS_S3_REGION?: string   // SigV4 区域（默认 us-east-1）
+  SEALOS_S3_ACCESS_KEY?: string // Sealos Access Key（wrangler secret put 注入）
+  SEALOS_S3_SECRET_KEY?: string // Sealos Secret Key（wrangler secret put 注入）
   ASSETS?: Fetcher            // Static Assets 绑定（SPA 兜底回退用）
 }
 

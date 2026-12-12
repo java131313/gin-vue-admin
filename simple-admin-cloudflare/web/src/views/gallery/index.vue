@@ -7,7 +7,7 @@
 // 纯只读：不提供上传/删除/编辑。
 import { ref, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
-import { listGallery, isImageFile, imageUrl, fetchImageBlobUrl } from '@/api/gallery'
+import { listGallery, isImageFile, fetchImageBlobUrl } from '@/api/gallery'
 import DirNav from '@/components/DirNav.vue'
 
 const currentPrefix = ref('') // 当前目录前缀（'' = 根）
@@ -59,14 +59,18 @@ const loadedImages = () => images.value.filter((i) => i.blobUrl)
 const previewList = () => loadedImages().map((i) => i.blobUrl)
 const loadedIndex = (img) => loadedImages().indexOf(img)
 
-// 下载：优先 blobUrl（同源 download 属性可靠），未加载完回退原始 URL
-//（S3 的 content-disposition: attachment 会强制下载）
-function download(img) {
-  const a = document.createElement('a')
-  a.href = img.blobUrl || imageUrl(img.key)
-  a.download = img.name
-  a.target = '_blank'
-  a.click()
+// 下载：优先已加载的 blobUrl，未加载完则带 JWT 拉取后转 Blob 下载
+async function download(img) {
+  try {
+    const url = img.blobUrl || (await fetchImageBlobUrl(img.key))
+    const a = document.createElement('a')
+    a.href = url
+    a.download = img.name
+    a.click()
+    if (!img.blobUrl) setTimeout(() => URL.revokeObjectURL(url), 10000)
+  } catch (e) {
+    ElMessage.error('下载失败：' + e.message)
+  }
 }
 
 function fmtName(name) {

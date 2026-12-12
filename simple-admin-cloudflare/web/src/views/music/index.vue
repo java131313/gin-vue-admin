@@ -6,7 +6,7 @@
 // 音频走 Blob objectURL（绕开 octet-stream+nosniff 封锁），wma 仅列出提示不支持。
 import { ref, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { ElMessage } from 'element-plus'
-import { listMusic, isAudioFile, isPlayable, audioUrl, fetchAudioBlobUrl } from '@/api/music'
+import { listMusic, isAudioFile, isPlayable, fetchAudioBlobUrl } from '@/api/music'
 import DirNav from '@/components/DirNav.vue'
 
 const currentPrefix = ref('')
@@ -93,12 +93,17 @@ function onEnded() {
   else playing.value = false
 }
 
-function download(track) {
-  const a = document.createElement('a')
-  a.href = audioUrl(track.key)
-  a.download = track.name
-  a.target = '_blank'
-  a.click()
+async function download(track) {
+  try {
+    const url = await fetchAudioBlobUrl(track.key)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = track.name
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(url), 10000)
+  } catch (e) {
+    ElMessage.error('下载失败：' + e.message)
+  }
 }
 
 function fmtName(name) {

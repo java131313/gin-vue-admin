@@ -4,8 +4,7 @@
 // （与相册同方案，绕开 octet-stream + nosniff 的媒体加载封锁）。
 // 大文件（flac 等）会全量下载后播放——个人音乐库可接受。
 import { listNotes } from './notes'
-
-const BASE = 'https://objectstorageapi.bja.sealos.run/mpzfivcp-watchwonderful/'
+import { ossFetch, ossObjectUrl } from './oss'
 
 const MIME = {
   mp3: 'audio/mpeg',
@@ -25,14 +24,13 @@ export const isAudioFile = (name) => AUDIO_EXT.test(name)
 /** 浏览器可播放（wma 不行） */
 export const isPlayable = (name) => !/\.wma$/i.test(name)
 
-export const audioUrl = (key) => BASE + encodeURI(key)
+export const audioUrl = ossObjectUrl
 
 export const audioMime = (name) => MIME[(name.split('.').pop() || '').toLowerCase()] || 'audio/mpeg'
 
 /** fetch 音频并转 Blob objectURL；调用方负责 revokeObjectURL */
 export async function fetchAudioBlobUrl(key) {
-  const res = await fetch(audioUrl(key))
-  if (!res.ok) throw new Error('HTTP ' + res.status)
+  const res = await ossFetch(ossObjectUrl(key))
   const buf = await res.arrayBuffer()
   return URL.createObjectURL(new Blob([buf], { type: audioMime(key) }))
 }

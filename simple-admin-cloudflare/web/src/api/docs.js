@@ -7,8 +7,7 @@
 //   pptx       → JSZip 解包提取每页 <a:t> 文本（文本级分页阅读）
 //   doc/ppt    → 老二进制格式纯前端无可靠解析器，提示下载
 import { listNotes } from './notes'
-
-const BASE = 'https://objectstorageapi.bja.sealos.run/mpzfivcp-watchwonderful/'
+import { ossFetch, ossObjectUrl } from './oss'
 
 export const DOC_TYPES = {
   pdf: { exts: ['pdf'], label: 'PDF', icon: '📕' },
@@ -40,12 +39,11 @@ const MIME = {
   pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation'
 }
 
-export const docUrl = (key) => BASE + encodeURI(key)
+export const docUrl = ossObjectUrl
 
 /** 拉取文档内容（ArrayBuffer）；PDF 用 Blob objectURL */
 export async function fetchDocBuffer(key) {
-  const res = await fetch(docUrl(key))
-  if (!res.ok) throw new Error('HTTP ' + res.status)
+  const res = await ossFetch(ossObjectUrl(key))
   return res.arrayBuffer()
 }
 

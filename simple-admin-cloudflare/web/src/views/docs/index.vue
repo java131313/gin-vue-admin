@@ -14,7 +14,6 @@ import {
   listDocs,
   docType,
   docIcon,
-  docUrl,
   fetchDocBuffer,
   fetchPdfBlobUrl,
   docxToHtml,
@@ -102,12 +101,18 @@ function closeViewer() {
   }
 }
 
-function download(file) {
-  const a = document.createElement('a')
-  a.href = docUrl(file.key)
-  a.download = file.name
-  a.target = '_blank'
-  a.click()
+async function download(file) {
+  try {
+    const buf = await fetchDocBuffer(file.key)
+    const url = URL.createObjectURL(new Blob([buf]))
+    const a = document.createElement('a')
+    a.href = url
+    a.download = file.name
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(url), 10000)
+  } catch (e) {
+    ElMessage.error('下载失败：' + e.message)
+  }
 }
 
 onMounted(loadFiles)

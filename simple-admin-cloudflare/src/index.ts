@@ -21,6 +21,7 @@ import { customRoutes } from './routes/custom'
 import { graphRoutes } from './routes/graph'
 import { aiqaRoutes } from './routes/aiqa'
 import { proxyRoutes, wsProxyUpgrade } from './routes/proxy'
+import { ossRoutes } from './routes/oss'
 import { ProxyDO } from './proxy-do'
 
 export { ProxyDO }
@@ -110,6 +111,7 @@ authed.route('/', customRoutes)  // /custom/*
 authed.route('/', graphRoutes)   // /graph/*
 authed.route('/', aiqaRoutes)    // /aiqa/*（Workers AI 问答存档，登录即可）
 authed.route('/', proxyRoutes)   // /proxy/*（网页快照：服务端抓取存 KV，登录即可）
+authed.route('/', ossRoutes)     // /oss/*（Sealos S3 SigV4 签名代理，密钥存 Secrets，登录即可）
 
 app.route('/api', authed)
 
