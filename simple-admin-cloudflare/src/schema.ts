@@ -344,4 +344,24 @@ export const SCHEMA_SQL: string[] = [
     created_at TEXT DEFAULT CURRENT_TIMESTAMP,
     updated_at TEXT DEFAULT CURRENT_TIMESTAMP
   )`,
+  `CREATE TABLE IF NOT EXISTS tang_poems (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    num INTEGER DEFAULT 0,
+    title TEXT NOT NULL,
+    author TEXT NOT NULL,
+    dynasty TEXT DEFAULT '唐',
+    grade TEXT DEFAULT '',
+    content TEXT NOT NULL,
+    pinyin TEXT DEFAULT '',
+    katakana TEXT DEFAULT '',
+    chars TEXT DEFAULT '[]',
+    note TEXT DEFAULT '',
+    ja_note TEXT DEFAULT '',
+    tip TEXT DEFAULT '',
+    sort INTEGER DEFAULT 0,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_tang_poems_grade ON tang_poems (grade)`,
+  `CREATE INDEX IF NOT EXISTS idx_tang_poems_title ON tang_poems (title)`,
 ]

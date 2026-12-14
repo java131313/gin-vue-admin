@@ -25,6 +25,7 @@ import { ossRoutes } from './routes/oss'
 import { vocabRoutes } from './routes/vocab'
 import { grammarRoutes } from './routes/grammar'
 import { jpGrammarRoutes } from './routes/jp_grammar'
+import { tangPoemRoutes } from './routes/tang_poems'
 import { ProxyDO } from './proxy-do'
 
 export { ProxyDO }
@@ -132,6 +133,15 @@ for (const p of ['/jp-grammar/lessons', '/jp-grammar/lessons/*', '/jp-grammar/se
   })
 }
 
+// 唐诗拼音片假名：GET 登录即可；POST/PUT/DELETE 需 pinyin-katakana:* 权限
+for (const p of ['/pinyin-katakana/poems', '/pinyin-katakana/poems/*']) {
+  authed.use(p, (c, next) => {
+    const m = c.req.method
+    if (m === 'GET') return next()
+    return requirePerm(m === 'POST' ? 'pinyin-katakana:create' : m === 'PUT' ? 'pinyin-katakana:update' : 'pinyin-katakana:delete')(c, next)
+  })
+}
+
 // 业务路由
 authed.route('/', authRoutes)    // /auth/info、/auth/logout、/users、/roles、/menus
 authed.route('/', learnRoutes)   // /words、/study/*
@@ -145,6 +155,7 @@ authed.route('/', ossRoutes)     // /oss/*（Sealos S3 SigV4 签名代理，密�
 authed.route('/', vocabRoutes)   // /vocab-cards/*（三语词卡：D1 存字段+SVG，可在线编辑预览）
 authed.route('/', grammarRoutes) // /grammar/*（英语词法：课程/拆解例句/语域练习）
 authed.route('/', jpGrammarRoutes) // /jp-grammar/*（日语词法：课程/拆解例句/语域练习）
+authed.route('/', tangPoemRoutes) // /pinyin-katakana/*（唐诗拼音片假名）
 
 app.route('/api', authed)
 
